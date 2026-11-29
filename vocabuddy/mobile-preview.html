@@ -1,10 +1,14 @@
 <!doctype html>
-<html><head><meta charset="utf-8"><style>
+<html><head><meta charset="utf-8">
+<script>
+try{localStorage.setItem('vocabuddy.settings.v1', JSON.stringify({geminiKey:'',theme:'light',soundOn:true,showKorean:true}));}catch(e){}
+</script>
+<style>
 body{margin:0;background:#8a8f98;font-family:-apple-system,sans-serif;display:flex;gap:24px;padding:24px}
 .ph{width:390px;height:800px;border-radius:38px;overflow:hidden;border:10px solid #1d1d1f;background:#fff;box-shadow:0 20px 60px rgba(0,0,0,.4)}
 iframe{width:100%;height:100%;border:0;display:block}
 h4{color:#fff;margin:0 0 8px}
 </style></head><body>
-<div><h4>iPhone 390 × 800</h4><div class="ph"><iframe src="./index.html"></iframe></div></div>
-<div><h4>iPhone 430 × 800</h4><div class="ph" style="width:430px;height:800px"><iframe src="./index.html"></iframe></div></div>
+<div><h4>iPhone 390</h4><div class="ph"><iframe src="./index.html?m=1"></iframe></div></div>
+<div><h4>iPhone 430</h4><div class="ph" style="width:430px"><iframe src="./index.html?m=2"></iframe></div></div>
 </body></html>
