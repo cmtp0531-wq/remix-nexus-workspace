@@ -87,7 +87,10 @@ const sanitizeReply = (raw: unknown, index: number, messageId: string): ThreadRe
 /** 첨부(투표·일정·유튜브 등)를 화면이 믿고 그릴 수 있는 모양으로 맞춥니다. */
 export const sanitizeAttachment = (raw: unknown, index: number): Attachment | null => {
   if (!isObject(raw)) return null;
-  const type = toText(raw.type, 'file');
+  // 정상 첨부는 항상 type 이 있습니다. type 이 없으면 예전 투표 저장 버그로 뭉개진 찌꺼기이므로
+  // 엉뚱한 '첨부파일' 카드를 그리지 않고 버립니다.
+  const type = toText(raw.type, '');
+  if (!type) return null;
 
   if (type === 'poll') {
     const options = toArray<unknown>(raw.options)

@@ -2570,6 +2570,14 @@ export const GoogleChatMain: React.FC<GoogleChatMainProps> = ({
                         </div>
                       )}
 
+                      {/* 예전 버전의 투표 저장 버그로 투표 데이터가 서버에서 손상된 메시지 안내 */}
+                      {msg.content.startsWith('[실시간 투표]') &&
+                        !(msg.attachments || []).some((att) => att.type === 'poll') && (
+                          <p className="mt-2 text-[10px] leading-relaxed rounded-lg bg-[#F4EFE6] border border-[#EBE5DA] px-2 py-1.5" style={{ color: 'var(--nx-text-muted)' }}>
+                            예전 버전에서 저장된 투표라 카드를 되살릴 수 없어요. 투표를 다시 만들어 주세요.
+                          </p>
+                        )}
+
                       {/* 카톡식 안 읽음 수 — 내 말풍선 왼쪽 아래에 작게 표시 (모두 읽었으면 숨김) */}
                       {isMine && unreadCount > 0 && (
                         <span

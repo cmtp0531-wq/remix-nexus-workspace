@@ -132,6 +132,9 @@ function WorkspaceApp() {
   // Google 세션 복원이 끝나기 전에는 '게스트'라고 단정하지 않습니다.
   // (로그인한 사용자에게 게스트 모드 배너·게스트 안내가 잠깐 버이는 문제 방지)
   const [authChecked, setAuthChecked] = useState<boolean>(() => !isFirebaseConfigured() || isGoogleSignedIn());
+  // Firebase 인증이 나중에 복원되는 경우에도 실시간 동기화를 시작할 수 있도록 uid 를 상태로 들고 있습니다.
+  // (복원 전에 한 번만 평가하고 끝나면 구독이 아예 걸리지 않아, 다른 기기의 투표·메시지가 보이지 않았습니다.)
+  const [firebaseAuthUid, setFirebaseAuthUid] = useState<string | null>(() => auth?.currentUser?.uid ?? null);
   // 로그인 게이트를 기다리지 않습니다. 저장된 로컬 사용자(또는 게스트)로 즉시 화면을 렌더하고
   // Firebase 세션 복원·Firestore 동기화는 백그라운드에서 이어집니다.
   const [authLoading, setAuthLoading] = useState(false);
@@ -509,6 +512,7 @@ function WorkspaceApp() {
 
     const unsubscribe = observeFirebaseAuth((firebaseUser: FirebaseUser | null) => {
       setAuthChecked(true);
+      setFirebaseAuthUid(firebaseUser?.uid ?? null);
       if (!firebaseUser) {
         stopUserSettingsSync();
         // 로그아웃·세션 만료: 이전 계정의 상태를 남기지 않고 게스트 스코프로 분리합니다.
@@ -630,7 +634,7 @@ function WorkspaceApp() {
     }, (error) => {
       console.warn('Cloud chat subscription error:', error.message);
     });
-  }, [activeSpaceId, currentUser?.id]);
+  }, [activeSpaceId, currentUser?.id, firebaseAuthUid]);
 
   // '보내는 중'에 갇힌 메시지 복구
   // - 앱을 새로고침하거나 탭을 닫는 순간 전송이 끝나지 않으면 기기에는 'sending' 이 남습니다.
