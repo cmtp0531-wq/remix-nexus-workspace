@@ -11,7 +11,43 @@ import type { Attachment, Message, Reaction, ThreadReply } from '../types';
 const isObject = (value: unknown): value is Record<string, any> =>
   Boolean(value) && typeof value === 'object';
 
-const toArray = <T,>(value: unknown): T[] => (Array.isArray(value) ? (value as T[]) : []);
+/** 숫자 키만 가진 객체 — 배열이 {"0": ..., "1": ...} 형태로 저장된 경우 */
+const isNumericKeyMap = (value: unknown): value is Record<string, any> =>
+  isObject(value) &&
+  !Array.isArray(value) &&
+  Object.keys(value).length > 0 &&
+  Object.keys(value).every((key) => /^\d+$/.test(key));
+
+/**
+ * 배열이어야 하는 값을 배열로 되살립니다.
+ * 예전 투표 저장 코드가 "attachments.0.options.0.voterIds" 같은 배열 인덱스 필드 경로로
+ * updateDoc 을 호출해서 Firestore 문서에서 배열이 {"0": ...} 같은 맵으로 바뀌어 버린 경우,
+ * 그 맵을 다시 배열로 돌려놓아 투표 카드가 일반 채팅처럼 보이지 않게 합니다.
+ */
+const toArray = <T,>(value: unknown): T[] => {
+  if (Array.isArray(value)) return value as T[];
+  if (isNumericKeyMap(value)) {
+    return Object.entries(value)
+      .sort((a, b) => Number(a[0]) - Number(b[0]))
+      .map(([, item]) => item) as T[];
+  }
+  return [];
+};
+
+/** 첨부 목록을 평평하게 펴서 돌려줍니다(맵으로 뭉개진 첨부도 배열로 복구). */
+const toAttachmentList = (value: unknown): unknown[] => {
+  const list = toArray<unknown>(value);
+  const flat: unknown[] = [];
+  list.forEach((item) => {
+    // 정상 첨부는 항상 type 을 갖습니다. type 이 없고 숫자 키 맵이면 한 겹 벗겨 냅니다.
+    if (isObject(item) && !('type' in item) && isNumericKeyMap(item)) {
+      flat.push(...toArray<unknown>(item));
+      return;
+    }
+    flat.push(item);
+  });
+  return flat;
+};
 
 const toText = (value: unknown, fallback = ''): string =>
   typeof value === 'string' ? value : value === null || value === undefined ? fallback : String(value);
@@ -65,6 +101,8 @@ export const sanitizeAttachment = (raw: unknown, index: number): Attachment | nu
         };
       })
       .filter(Boolean);
+    // 보기가 하나도 복구되지 않았으면 텅 빈 투표 카드 대신 원문만 남깁니다.
+    if (options.length === 0) return null;
     return {
       ...raw,
       type: 'poll',
@@ -163,7 +201,7 @@ export const sanitizeMessage = (raw: unknown, spaceId: string, index = 0): Messa
 
   const attachments = raw.attachments === undefined
     ? undefined
-    : toArray<unknown>(raw.attachments)
+    : toAttachmentList(raw.attachments)
         .map((attachment, attachmentIndex) => sanitizeAttachment(attachment, attachmentIndex))
         .filter((attachment): attachment is Attachment => Boolean(attachment));
 

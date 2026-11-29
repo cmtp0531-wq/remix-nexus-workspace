@@ -260,35 +260,66 @@ export const subscribeToCloudChatMessages = (spaceId: string, callback: (message
 export interface PollVoteParams {
   spaceId: string;
   messageId: string;
-  attachmentIndex: number;
-  options: { id: string; voterIds: string[] }[];
+  /** 호환용: 예전 호출부가 넘기는 값(지금은 문서에서 직접 찾습니다). */
+  attachmentIndex?: number;
+  options?: { id: string; voterIds: string[] }[];
   /** null 이면 내 표를 취소합니다. */
   optionId: string | null;
 }
 
+/** 숫자 키만 가진 객체를 배열로 되살립니다(맵으로 뭉개진 배열 복구). */
+const toArrayValue = (value: unknown): any[] => {
+  if (Array.isArray(value)) return value;
+  if (value && typeof value === 'object' && Object.keys(value).length > 0 && Object.keys(value).every((key) => /^\d+$/.test(key))) {
+    return Object.entries(value as Record<string, any>)
+      .sort((a, b) => Number(a[0]) - Number(b[0]))
+      .map(([, item]) => item);
+  }
+  return [];
+};
+
+/**
+ * 투표 결과(voterIds)를 메시지 문서에 반영합니다.
+ *
+ * ⚠️ 예전 구현은 `updateDoc({ 'attachments.0.options.0.voterIds': arrayUnion(uid) })` 처럼
+ * 배열 인덱스 필드 경로로 썼습니다. Firestore 는 이런 경로를 맵 키로 해석해서
+ * attachments 배열을 {"0": ...} 같은 맵으로 바꿔 버리고, 그 순간 앱에서는 첨부가 사라져
+ * 투표 카드가 일반 채팅([실시간 투표] 제목만)으로 보였습니다.
+ * 그래서 지금은 트랜잭션으로 문서를 읽어 attachments 배열을 통째로 다시 만들어 저장합니다.
+ * (예전에 망가진 문서도 이 방식으로 저장되면 배열로 복구됩니다.)
+ */
 export const savePollVoteToCloud = async ({
   spaceId,
   messageId,
-  attachmentIndex,
-  options,
   optionId,
 }: PollVoteParams): Promise<void> => {
   if (!auth?.currentUser || !firestore) throw new Error('Google 로그인 세션이 없습니다.');
   const uid = auth.currentUser.uid;
-  const { arrayRemove, arrayUnion, updateDoc } = await import('firebase/firestore');
+  const { doc: firestoreDoc, runTransaction } = await import('firebase/firestore');
+  const messageRef = firestoreDoc(firestore, 'spaces', spaceId, 'messages', messageId);
 
-  // 1) 모든 보기에서 내 표를 지우고(단일 선택), 고른 보기에만 다시 넣습니다.
-  const updates: Record<string, unknown> = {};
-  options.forEach((_, index) => {
-    updates[`attachments.${attachmentIndex}.options.${index}.voterIds`] = arrayRemove(uid);
+  await runTransaction(firestore, async (transaction) => {
+    const snapshot = await transaction.get(messageRef);
+    if (!snapshot.exists()) return;
+    const data = snapshot.data() as Record<string, any>;
+    const attachments = toArrayValue(data.attachments);
+    const pollIndex = attachments.findIndex((att) => att && att.type === 'poll');
+    if (pollIndex < 0) return;
+
+    const poll = attachments[pollIndex];
+    const nextOptions = toArrayValue(poll.options).map((option: any) => {
+      const voterIds = toArrayValue(option?.voterIds).map((id) => String(id));
+      const withoutMine = voterIds.filter((id) => id !== uid);
+      if (optionId && option?.id === optionId) {
+        return { ...option, voterIds: [...withoutMine, uid] };
+      }
+      return { ...option, voterIds: withoutMine };
+    });
+
+    const nextAttachments = [...attachments];
+    nextAttachments[pollIndex] = { ...poll, options: nextOptions };
+    transaction.update(messageRef, { attachments: nextAttachments });
   });
-  if (optionId) {
-    const targetIndex = options.findIndex((option) => option.id === optionId);
-    if (targetIndex >= 0) {
-      updates[`attachments.${attachmentIndex}.options.${targetIndex}.voterIds`] = arrayUnion(uid);
-    }
-  }
-  await updateDoc(doc(firestore, 'spaces', spaceId, 'messages', messageId), updates);
 };
 
 /** 같은 스페이스의 메시지 목록을 다시 불러와 투표 현황을 즉시 맞춥니다. */
