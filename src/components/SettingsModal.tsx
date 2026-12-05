@@ -35,10 +35,12 @@ import {
   saveStoredFirebaseConfig,
 } from '../services/appConfig';
 import {
+  CUSTOM_MODEL_VALUE,
   DEFAULT_GEMINI_MODELS,
   DEFAULT_GEMINI_MODEL,
   fetchAvailableGeminiModels,
-  normalizeModelId,
+  isCustomModelId,
+  resolveModelId,
   type GeminiModelOption,
 } from '../services/geminiModels';
 import { RefreshCw, CheckCircle2, Loader2, UserCog, Rocket } from 'lucide-react';
@@ -89,10 +91,13 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
   const [geminiKey, setGeminiKey] = useState('');
   const [geminiSaved, setGeminiSaved] = useState(false);
   // Gemini 모델 선택
-  const [model, setModel] = useState<string>(() => normalizeModelId(getGeminiModel()) || DEFAULT_GEMINI_MODEL);
+  const [model, setModel] = useState<string>(() => resolveModelId(getGeminiModel()) || DEFAULT_GEMINI_MODEL);
   const [keyModels, setKeyModels] = useState<GeminiModelOption[] | null>(null);
   const [modelLoading, setModelLoading] = useState(false);
   const [modelMessage, setModelMessage] = useState('');
+  // 목록에 없는 새 모델을 직접 입력하는 모드
+  const [customModelMode, setCustomModelMode] = useState(false);
+  const [customModelId, setCustomModelId] = useState('');
 
   // Firebase
   const [firebaseText, setFirebaseText] = useState('');
@@ -108,7 +113,10 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
     setGeminiKey(getGeminiApiKey());
     setStoredConfig(getStoredFirebaseConfig());
     setGeminiSaved(false);
-    setModel(normalizeModelId(getGeminiModel()) || DEFAULT_GEMINI_MODEL);
+    const saved = resolveModelId(getGeminiModel()) || DEFAULT_GEMINI_MODEL;
+    setModel(saved);
+    setCustomModelMode(isCustomModelId(saved));
+    setCustomModelId(isCustomModelId(saved) ? saved : '');
     setModelMessage('');
     setFirebaseSaved(false);
     setFirebaseError('');
@@ -128,11 +136,30 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
   };
 
   const handlePickModel = (nextId: string) => {
-    setModel(nextId);
-    saveGeminiModel(nextId);
-    setModelMessage(`✓ ${nextId} 모델로 저장했습니다.`);
+    const id = resolveModelId(nextId);
+    setModel(id);
+    saveGeminiModel(id);
+    setModelMessage(`✓ ${id} 모델로 저장했습니다.`);
     setTimeout(() => setModelMessage(''), 2600);
   };
+
+  const handleSaveCustomModel = () => {
+    const id = resolveModelId(customModelId);
+    if (!id) {
+      setModelMessage('모델 ID를 입력해 주세요. (예: gemini-4-hydrogen)');
+      return;
+    }
+    setCustomModelId(id);
+    handlePickModel(id);
+  };
+
+  // 모델 목록을 세대별로 묶어서 보여 줍니다 (4.x → 3.x → 2.x)
+  const modelChoices: GeminiModelOption[] = keyModels && keyModels.length > 0 ? keyModels : DEFAULT_GEMINI_MODELS;
+  const groupedModels = modelChoices.reduce<Record<string, GeminiModelOption[]>>((acc, option) => {
+    const group = option.group || '기타';
+    (acc[group] = acc[group] || []).push(option);
+    return acc;
+  }, {});
 
   const handleLoadKeyModels = async () => {
     const key = (geminiKey || getGeminiApiKey()).trim();
@@ -437,17 +464,54 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                 </p>
 
                 <select
-                  value={model}
-                  onChange={(event) => handlePickModel(event.target.value)}
+                  value={customModelMode ? CUSTOM_MODEL_VALUE : model}
+                  onChange={(event) => {
+                    const value = event.target.value;
+                    if (value === CUSTOM_MODEL_VALUE) {
+                      setCustomModelMode(true);
+                      setModelMessage('아래에 새 모델 ID를 직접 입력해 저장하세요.');
+                      return;
+                    }
+                    setCustomModelMode(false);
+                    handlePickModel(value);
+                  }}
                   data-testid="gemini-model-select"
                   className="w-full mt-3 px-3 py-2 rounded-xl border border-[#E7E2D9] bg-[#FDFBF7] text-xs font-semibold outline-none focus:border-[#8D5B4C] cursor-pointer"
                 >
-                  {(keyModels && keyModels.length > 0 ? keyModels : DEFAULT_GEMINI_MODELS).map((option) => (
-                    <option key={option.id} value={option.id}>
-                      {option.label} ({option.id}) — {option.desc}
-                    </option>
+                  {Object.entries(groupedModels).map(([group, options]) => (
+                    <optgroup key={group} label={group}>
+                      {options.map((option) => (
+                        <option key={option.id} value={option.id}>
+                          {option.label} — {option.desc}
+                        </option>
+                      ))}
+                    </optgroup>
                   ))}
+                  <option value={CUSTOM_MODEL_VALUE}>직접 입력 — 목록에 없는 새 모델 ID</option>
                 </select>
+
+                {customModelMode && (
+                  <div className="mt-2 flex items-center gap-2">
+                    <input
+                      type="text"
+                      value={customModelId}
+                      onChange={(event) => setCustomModelId(event.target.value)}
+                      onKeyDown={(event) => {
+                        if (event.key === 'Enter') handleSaveCustomModel();
+                      }}
+                      placeholder="예: gemini-4-carbon"
+                      data-testid="gemini-custom-model-input"
+                      className="flex-1 min-w-0 px-3 py-1.5 rounded-xl border border-[#E7E2D9] bg-white text-xs font-mono outline-none focus:border-[#8D5B4C]"
+                    />
+                    <button
+                      onClick={handleSaveCustomModel}
+                      data-testid="gemini-custom-model-save"
+                      className="px-3 py-1.5 rounded-xl bg-[#3E2723] text-white text-xs font-bold hover:bg-[#2C2520] cursor-pointer shrink-0"
+                    >
+                      저장
+                    </button>
+                  </div>
+                )}
 
                 <div className="flex items-center gap-2 mt-2.5 flex-wrap">
                   <button
@@ -462,6 +526,8 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                   <button
                     onClick={() => {
                       setKeyModels(null);
+                      setCustomModelMode(false);
+                      setCustomModelId('');
                       handlePickModel(DEFAULT_GEMINI_MODEL);
                       setModelMessage('기본 목록으로 되돌렸습니다.');
                     }}

@@ -2219,6 +2219,10 @@ export const SlideEditor: React.FC<SlideEditorProps> = ({
             <button
               key={item.id}
               onClick={() => {
+                if (panelTab === item.id && panelOpen) {
+                  setPanelOpen(false);
+                  return;
+                }
                 setPanelTab(item.id as typeof panelTab);
                 setPanelOpen(true);
               }}
@@ -2235,8 +2239,8 @@ export const SlideEditor: React.FC<SlideEditorProps> = ({
 
         {/* PANEL */}
         {panelOpen && (
-          <div className="w-72 max-w-[86vw] bg-white border-r border-[#EBE5DA] overflow-y-auto shrink-0 fixed inset-y-0 left-0 z-40 shadow-2xl sm:static sm:z-auto sm:max-w-none sm:shadow-none nx-drawer-left">
-            <div className="sm:hidden flex items-center justify-between px-3 py-2 border-b border-[#EBE5DA] sticky top-0 bg-white z-10">
+          <div className="w-72 max-w-[86vw] bg-white border-r border-[#EBE5DA] overflow-y-auto shrink-0 fixed inset-y-0 left-0 z-40 shadow-2xl sm:static sm:z-auto sm:max-w-none sm:shadow-none nx-drawer-left nx-pane-drawer">
+            <div className="flex items-center justify-between px-3 py-2 border-b border-[#EBE5DA] sticky top-0 bg-white z-10">
               <span className="text-[11px] font-bold text-[#3E2723]">패널</span>
               <button onClick={() => setPanelOpen(false)} className="px-2 py-1 rounded-lg bg-[#F4EFE6] text-[10px] font-bold text-[#5C5046]" data-testid="close-panel">
                 닫기 ✕
@@ -3213,7 +3217,7 @@ export const SlideEditor: React.FC<SlideEditorProps> = ({
         </div>
 
         {/* INSPECTOR — 항상 자리를 차지해 요소 선택 시 캔버스가 밀리지 않게 한다 */}
-        <div className="w-56 bg-white border-l border-[#EBE5DA] overflow-y-auto shrink-0 hidden xl:block p-3">
+        <div className="w-56 bg-white border-l border-[#EBE5DA] overflow-y-auto shrink-0 hidden xl:block nx-hide-md p-3">
           {!selectedElement && (
             <div className="text-[10px] text-[#A89A8E] leading-relaxed">
               <h3 className="text-[11px] font-bold uppercase tracking-wide text-[#7A6A5C] mb-2">요소 속성</h3>

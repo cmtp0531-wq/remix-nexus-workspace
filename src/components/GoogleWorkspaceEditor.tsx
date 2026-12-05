@@ -1041,7 +1041,7 @@ const DocsEditor: React.FC<GoogleWorkspaceEditorProps> = ({
   }, [isSlideShowActive, slides.length]);
 
   // ========================================================
-  // GEMINI AI 2.5 FLASH ASSISTANT (SLEEK DRAWER)
+  // GEMINI AI ASSISTANT (SLEEK DRAWER)
   // ========================================================
   const handleRunAiAssist = async (
     action: 'expand' | 'summarize' | 'polish' | 'outline' | 'custom'
@@ -1059,7 +1059,7 @@ const DocsEditor: React.FC<GoogleWorkspaceEditorProps> = ({
         });
         if (result && !result.includes('오류')) {
           setAiLastResult(result);
-          showToast('✓ Gemini 2.5가 답변을 준비했습니다.');
+          showToast('✓ Gemini가 답변을 준비했습니다.');
         } else {
           showToast('AI 처리 중 오류가 발생했습니다.');
         }
@@ -1102,10 +1102,10 @@ const DocsEditor: React.FC<GoogleWorkspaceEditorProps> = ({
 
     if (fileType === 'doc') {
       const appended = docContent.trim()
-        ? `${docContent}\n\n---\n### ✨ Gemini 2.5 제안 내용\n${aiLastResult}`
+        ? `${docContent}\n\n---\n### ✨ Gemini 제안 내용\n${aiLastResult}`
         : aiLastResult;
       recordDocChange(appended);
-      showToast('✓ Gemini 2.5 답변이 문서에 반영되었습니다!');
+      showToast('✓ Gemini 답변이 문서에 반영되었습니다!');
     } else if (fileType === 'sheet') {
       const newRows = aiLastResult
         .split('\n')
@@ -1351,8 +1351,8 @@ const DocsEditor: React.FC<GoogleWorkspaceEditorProps> = ({
       {/* ======================================================== */}
       {/* 1. TOP HEADER: BRANDING, TITLE, STATUS & SINGLE CLEAN ACTIONS */}
       {/* ======================================================== */}
-      <header className="h-14 bg-white border-b border-[#EBE5DA] px-3 sm:px-4 flex items-center justify-between shrink-0 shadow-2xs">
-        <div className="flex items-center gap-3 min-w-0">
+      <header className="h-14 bg-white border-b border-[#EBE5DA] px-3 sm:px-4 flex items-center justify-between gap-2 shrink-0 shadow-2xs">
+        <div className="flex items-center gap-2 sm:gap-3 min-w-0 flex-1">
           {/* App Type Icon */}
           <div
             className={`w-9 h-9 rounded-xl flex items-center justify-center text-white shadow-xs shrink-0 ${
@@ -1384,11 +1384,11 @@ const DocsEditor: React.FC<GoogleWorkspaceEditorProps> = ({
                   setTitle(e.target.value);
                   setSaveStatus('dirty');
                 }}
-                className="text-xs sm:text-sm font-bold text-[#2C2520] bg-transparent hover:bg-[#F4EFE6] px-1.5 py-0.5 rounded-lg border border-transparent hover:border-[#EBE5DA] focus:border-[#C18C5D] focus:bg-white focus:outline-none truncate max-w-[160px] sm:max-w-xs transition-colors"
+                className="text-xs sm:text-sm font-bold text-[#2C2520] bg-transparent hover:bg-[#F4EFE6] px-1.5 py-0.5 rounded-lg border border-transparent hover:border-[#EBE5DA] focus:border-[#C18C5D] focus:bg-white focus:outline-none truncate max-w-[7.5rem] sm:max-w-xs min-w-0 transition-colors"
                 title="문서 제목 클릭하여 변경"
               />
             </div>
-            <div className="flex items-center gap-2 text-[10px] text-[#7A6A5C] px-1.5">
+            <div className="nx-hide-md flex items-center gap-2 text-[10px] text-[#7A6A5C] px-1.5">
               <span className="font-semibold">
                 {fileType === 'sheet'
                   ? 'Google Sheets (엑셀 호환)'
@@ -1419,26 +1419,26 @@ const DocsEditor: React.FC<GoogleWorkspaceEditorProps> = ({
         </div>
 
         {/* Global Action Toolbar */}
-        <div className="flex items-center gap-1.5 shrink-0">
+        <div className="flex items-center gap-1 sm:gap-1.5 shrink-0">
           {/* Gemini AI Side Drawer Toggle Button (Single clean button) */}
           <button
             onClick={() => setShowAiDrawer(!showAiDrawer)}
-            className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold shadow-xs transition-all cursor-pointer ${
+            className={`flex items-center gap-1.5 px-2 sm:px-3 py-1.5 rounded-xl text-xs font-bold shadow-xs transition-all cursor-pointer ${
               showAiDrawer
                 ? 'bg-gradient-to-r from-[#1A73E8] to-[#9333EA] text-white ring-2 ring-[#C18C5D]/40'
                 : 'bg-gradient-to-r from-[#4285F4] to-[#9C27B0] hover:opacity-95 text-white'
             }`}
-            title="Gemini 2.5 AI 오피스 비서 서랍 열기"
+            title="Gemini AI 오피스 비서 서랍 열기"
           >
             <Sparkles className="w-3.5 h-3.5" />
-            <span className="hidden sm:inline">Gemini AI 비서</span>
+            <span className="hidden sm:inline nx-hide-md">Gemini AI 비서</span>
           </button>
 
           {/* Share to Chat button */}
           {onShareToChat && (
             <button
               onClick={handleShareToActiveChat}
-              className="p-1.5 rounded-xl hover:bg-[#F4EFE6] text-[#5C5046] border border-[#EBE5DA] transition-colors cursor-pointer"
+              className="nx-hide-xs p-1.5 rounded-xl hover:bg-[#F4EFE6] text-[#5C5046] border border-[#EBE5DA] transition-colors cursor-pointer"
               title="현재 대화방(채팅)에 문서 바로 공유하기"
             >
               <Share2 className="w-4 h-4 text-[#3E2723]" />
@@ -1448,7 +1448,7 @@ const DocsEditor: React.FC<GoogleWorkspaceEditorProps> = ({
           {/* Export / Download */}
           <button
             onClick={() => handleExportFile(fileType === 'sheet' ? 'csv' : 'txt')}
-            className="p-1.5 rounded-xl hover:bg-[#F4EFE6] text-[#5C5046] border border-[#EBE5DA] transition-colors cursor-pointer"
+            className="nx-hide-sm p-1.5 rounded-xl hover:bg-[#F4EFE6] text-[#5C5046] border border-[#EBE5DA] transition-colors cursor-pointer"
             title="파일 다운로드 (txt / csv / json)"
           >
             <Download className="w-4 h-4 text-[#3E2723]" />
@@ -1458,7 +1458,7 @@ const DocsEditor: React.FC<GoogleWorkspaceEditorProps> = ({
           {fileType === 'doc' && (
             <button
               onClick={handlePrintDocument}
-              className="p-1.5 rounded-xl hover:bg-[#F4EFE6] text-[#5C5046] border border-[#EBE5DA] transition-colors cursor-pointer hidden md:flex"
+              className="nx-hide-md p-1.5 rounded-xl hover:bg-[#F4EFE6] text-[#5C5046] border border-[#EBE5DA] transition-colors cursor-pointer hidden md:flex"
               title="인쇄 및 PDF로 저장"
             >
               <Printer className="w-4 h-4 text-[#3E2723]" />
@@ -1476,7 +1476,7 @@ const DocsEditor: React.FC<GoogleWorkspaceEditorProps> = ({
             }`}
           >
             <Save className="w-3.5 h-3.5" />
-            <span>저장</span>
+            <span className="nx-hide-sm">저장</span>
           </button>
 
           {/* Close Editor */}
@@ -1496,7 +1496,7 @@ const DocsEditor: React.FC<GoogleWorkspaceEditorProps> = ({
       {/* 2. SUB-TOOLBAR: SPECIFIC TO DOCS / SHEETS / SLIDES */}
       {/* ======================================================== */}
       {fileType === 'doc' && (
-        <div className="bg-[#FAF7F2] border-b border-[#EBE5DA] px-3 py-1.5 flex items-center justify-between text-xs overflow-x-auto gap-2">
+        <div className="bg-[#FAF7F2] border-b border-[#EBE5DA] px-3 py-1.5 flex items-center justify-between text-xs overflow-x-auto gap-2 nx-toolbar-scroll">
           <div className="flex items-center gap-1 shrink-0">
             {/* Undo / Redo */}
             <button
@@ -2709,17 +2709,17 @@ const DocsEditor: React.FC<GoogleWorkspaceEditorProps> = ({
       {/* 4. BOTTOM STATS BAR FOR DOCS */}
       {/* ======================================================== */}
       {fileType === 'doc' && (
-        <footer className="h-8 bg-[#FAF7F2] border-t border-[#EBE5DA] px-4 flex items-center justify-between text-[11px] text-[#7A6A5C] shrink-0 font-mono select-none">
-          <div className="flex items-center gap-3">
+        <footer className="h-8 bg-[#FAF7F2] border-t border-[#EBE5DA] px-3 sm:px-4 flex items-center justify-between gap-2 text-[11px] text-[#7A6A5C] shrink-0 font-mono select-none overflow-hidden whitespace-nowrap">
+          <div className="flex items-center gap-2 sm:gap-3 min-w-0 overflow-x-auto nx-toolbar-scroll">
             <span>공백 포함 {stats.charCount}자</span>
             <span>•</span>
             <span>공백 제외 {stats.charNoSpaces}자</span>
             <span>•</span>
             <span>{stats.words} 단어</span>
-            <span>•</span>
-            <span>예상 소요 시간: {stats.readingTime}분</span>
+            <span className="nx-hide-sm">•</span>
+            <span className="nx-hide-sm">예상 소요 시간: {stats.readingTime}분</span>
           </div>
-          <div>Google Docs 클라우드 실시간 동기화 활성화됨</div>
+          <div className="nx-hide-md truncate shrink-0">Google Docs 클라우드 실시간 동기화 활성화됨</div>
         </footer>
       )}
 
@@ -2744,7 +2744,7 @@ const DocsEditor: React.FC<GoogleWorkspaceEditorProps> = ({
               <Sparkles className="w-4 h-4" />
             </div>
             <div>
-              <h3 className="text-xs font-bold text-[#2C2520]">Gemini 2.5 오피스 비서</h3>
+              <h3 className="text-xs font-bold text-[#2C2520]">Gemini 오피스 비서</h3>
               <p className="text-[10px] text-[#7A6A5C]">빠른 속도 & 문서/시트/슬라이드 직접 반영</p>
             </div>
           </div>
@@ -2800,7 +2800,7 @@ const DocsEditor: React.FC<GoogleWorkspaceEditorProps> = ({
           {/* Custom Instruction Box */}
           <div className="space-y-1.5">
             <label className="text-xs font-bold text-[#5C5046] block">
-              지시사항 직접 입력 (Gemini 2.5 Flash):
+              지시사항 직접 입력:
             </label>
             <textarea
               value={aiPrompt}
@@ -2825,7 +2825,7 @@ const DocsEditor: React.FC<GoogleWorkspaceEditorProps> = ({
               ) : (
                 <>
                   <Sparkles className="w-4 h-4" />
-                  <span>Gemini 2.5 실행하기</span>
+                  <span>Gemini 실행하기</span>
                 </>
               )}
             </button>

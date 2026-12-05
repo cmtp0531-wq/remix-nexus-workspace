@@ -6,7 +6,8 @@
 // ============================================================
 
 import { GoogleGenAI } from '@google/genai';
-import { getGeminiApiKey } from './appConfig';
+import { getGeminiApiKey, getGeminiModel } from './appConfig';
+import { getModelCandidates } from './geminiModels';
 
 export interface LanguageOption {
   code: string;
@@ -171,7 +172,7 @@ const translateWithGemini = async (text: string, target: string): Promise<string
   if (!ai) return null;
   const targetName = `${languageEnglishName(target)} (${target})`;
   try {
-    const models = ['gemini-2.5-flash', 'gemini-flash-latest', 'gemini-2.0-flash'];
+    const models = getModelCandidates(getGeminiModel());
     for (const model of models) {
       try {
         const response = await ai.models.generateContent({

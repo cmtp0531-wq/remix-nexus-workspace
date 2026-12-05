@@ -845,3 +845,85 @@ header {
   backdrop-filter: blur(14px);
   -webkit-backdrop-filter: blur(14px);
 }
+
+/* ============================================================
+   패널 밀도 (분할 화면 · 좁은 패널 대응)
+   - .nx-pane 요소의 실제 폭을 ResizeObserver 로 재서 data-density 를 붙입니다.
+     (xs < 340 < sm < 440 < md < 560 ≤ lg — 대화 패널 기준,
+      작업 패널은 더 넉넉한 기준으로 같은 이름을 씁니다)
+   - 패널이 좁아지면 보조 버튼·라벨을 감춰 겹침과 삐져나옴을 막습니다.
+   ============================================================ */
+.nx-pane {
+  min-width: 0;
+  min-height: 0;
+}
+
+[data-density='md'] .nx-hide-md {
+  display: none !important;
+}
+[data-density='sm'] .nx-hide-md,
+[data-density='sm'] .nx-hide-sm {
+  display: none !important;
+}
+[data-density='xs'] .nx-hide-md,
+[data-density='xs'] .nx-hide-sm,
+[data-density='xs'] .nx-hide-xs {
+  display: none !important;
+}
+
+/* 패널이 충분히 넓을 때만 보이는 요소 (예: 말풍선 hover 도구모음) */
+.nx-show-wide {
+  display: none !important;
+}
+[data-density='lg'] .nx-show-wide {
+  display: flex !important;
+}
+
+/* 좁은 패널에서 헤더·툴바가 줄바꿈 대신 가로 스크롤로 버티게 */
+.nx-toolbar-scroll {
+  overflow-x: auto;
+  overflow-y: hidden;
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+  overscroll-behavior-x: contain;
+}
+.nx-toolbar-scroll::-webkit-scrollbar {
+  height: 0;
+  width: 0;
+}
+
+/* 오른쪽 서랍(오버레이) 패널: 화면 위로 떠서 본문 폭을 잡아먹지 않게 */
+.nx-drawer-panel {
+  position: fixed;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 45;
+  max-width: 100vw;
+  box-shadow: -18px 0 40px -24px rgba(44, 37, 32, 0.45);
+  animation: nx-drawer-in 0.22s cubic-bezier(0.16, 1, 0.3, 1);
+}
+@keyframes nx-drawer-in {
+  from {
+    transform: translateX(12%);
+    opacity: 0.4;
+  }
+  to {
+    transform: translateX(0);
+    opacity: 1;
+  }
+}
+
+/* 패널 안쪽 보조 패널(슬라이드 템플릿 등)도, 패널이 좁아지면 본문을 밀어내지 않고
+   서랍처럼 떠오르게 합니다. */
+[data-density='xs'] .nx-pane-drawer,
+[data-density='sm'] .nx-pane-drawer {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  width: min(17rem, calc(100vw - 3rem));
+  max-width: none;
+  z-index: 40;
+  box-shadow: 18px 0 40px -24px rgba(44, 37, 32, 0.4);
+}

@@ -32,6 +32,8 @@ interface ThreadPanelProps {
   currentUser: User;
   onClose: () => void;
   onSendReply: (messageId: string, replyContent: string) => void;
+  /** docked = 본문 옆에 붙임 · drawer = 본문 폭을 잡아먹지 않는 서랍 */
+  variant?: 'docked' | 'drawer';
 }
 
 export const ThreadPanel: React.FC<ThreadPanelProps> = ({
@@ -39,6 +41,7 @@ export const ThreadPanel: React.FC<ThreadPanelProps> = ({
   currentUser,
   onClose,
   onSendReply,
+  variant = 'drawer',
 }) => {
   const [replyText, setReplyText] = useState('');
 
@@ -49,7 +52,14 @@ export const ThreadPanel: React.FC<ThreadPanelProps> = ({
   };
 
   return (
-    <aside className="fixed inset-y-0 right-0 z-40 w-full sm:static sm:w-80 sm:z-20 md:w-96 flex-shrink-0 bg-[#FDFBF7] border-l border-[#EBE5DA] flex flex-col justify-between cafe-shadow">
+    <aside
+      data-testid="thread-panel"
+      className={
+        variant === 'docked'
+          ? 'w-[22rem] shrink-0 h-full bg-[#FDFBF7] border-l border-[#EBE5DA] flex flex-col justify-between cafe-shadow min-w-0 overflow-hidden'
+          : 'nx-drawer-panel w-[min(22rem,100vw)] bg-[#FDFBF7] border-l border-[#EBE5DA] flex flex-col justify-between cafe-shadow min-w-0 overflow-hidden'
+      }
+    >
       <div className="h-16 px-4 border-b border-[#EBE5DA] flex items-center justify-between bg-[#FDFBF7]">
         <div className="flex items-center gap-2">
           <CornerDownRight className="w-4 h-4 text-[#C18C5D]" />

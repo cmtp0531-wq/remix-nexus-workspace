@@ -1,7 +1,7 @@
 import { GoogleGenAI } from '@google/genai';
 import { Message, DriveDocument, CalendarEvent, TaskItem } from '../types';
 import { getGeminiApiKey, getGeminiModel, getYouTubeApiKey } from './appConfig';
-import { getModelCandidates, normalizeModelId } from './geminiModels';
+import { DEFAULT_GEMINI_MODEL, getModelCandidates, resolveModelId } from './geminiModels';
 
 export interface GeminiFileAttachment {
   name: string;
@@ -17,7 +17,7 @@ export interface GeminiFileAttachment {
 // ==========================================
 
 /** 사용자가 설정에서 고른 모델이 항상 첫 후보가 됩니다. */
-const modelCandidates = (): string[] => getModelCandidates(getGeminiModel());
+const modelCandidates = (selected?: string): string[] => getModelCandidates(selected || getGeminiModel());
 
 export const MISSING_KEY_MESSAGE =
   'Gemini API 키가 아직 없습니다. 오른쪽 위 설정(⚙) → AI 탭에서 Google AI Studio에서 발급받은 API 키를 저장하면 바로 대화할 수 있습니다.';
@@ -55,10 +55,12 @@ interface ClientGenerateParams {
   prompt: string;
   systemInstruction?: string;
   attachments?: GeminiFileAttachment[];
+  /** 이번 호출에서 쓸 모델 (없으면 설정값 → 기본 모델) */
+  model?: string;
 }
 
 /** 브라우저에서 사용자 키로 Gemini 를 직접 호출합니다. 키가 없으면 null */
-const generateWithClientKey = async ({ prompt, systemInstruction, attachments }: ClientGenerateParams): Promise<string | null> => {
+const generateWithClientKey = async ({ prompt, systemInstruction, attachments, model }: ClientGenerateParams): Promise<string | null> => {
   const ai = getClient();
   if (!ai) return null;
 
@@ -75,10 +77,10 @@ const generateWithClientKey = async ({ prompt, systemInstruction, attachments }:
   });
 
   let lastError: any = null;
-  for (const model of modelCandidates()) {
+  for (const candidate of modelCandidates(model)) {
     try {
       const response = await ai.models.generateContent({
-        model,
+        model: candidate,
         contents: [{ role: 'user', parts }],
         config: systemInstruction ? { systemInstruction } : undefined,
       });
@@ -154,6 +156,7 @@ export const callGeminiServerChat = async (params: {
     prompt,
     systemInstruction: SYSTEM_INSTRUCTION,
     attachments: params.attachments,
+    model: params.model,
   });
   if (clientAnswer) return clientAnswer;
 
@@ -161,7 +164,7 @@ export const callGeminiServerChat = async (params: {
     message: params.message,
     fullChatContext: params.fullChatContext,
     attachments: params.attachments,
-    model: normalizeModelId(params.model || getGeminiModel() || 'gemini-2.5-flash'),
+    model: resolveModelId(params.model || getGeminiModel()) || DEFAULT_GEMINI_MODEL,
   });
   if (serverData?.reply) return serverData.reply as string;
 
@@ -185,7 +188,7 @@ export const summarizeConversationWithGemini = async (messages: Message[]): Prom
     message:
       '아래 대화의 핵심 사항을 차분하고 명확한 한국어로 딱 3줄로 요약해 주세요. 각 줄은 "• "로 시작하고 다른 설명은 붙이지 마세요.',
     fullChatContext: chatContext,
-    model: getGeminiModel() || 'gemini-2.5-flash',
+    model: resolveModelId(getGeminiModel()) || DEFAULT_GEMINI_MODEL,
   });
 
   const lines = answer
@@ -564,7 +567,7 @@ ${context.tasks.map((t) => `• ${t.title} (담당자: ${t.assigneeName}, 상태
   return callGeminiServerChat({
     message: query,
     fullChatContext: fullContextText,
-    model: getGeminiModel() || 'gemini-2.5-flash',
+    model: resolveModelId(getGeminiModel()) || DEFAULT_GEMINI_MODEL,
   });
 };
 

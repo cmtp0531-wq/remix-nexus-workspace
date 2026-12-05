@@ -267,7 +267,7 @@ const VoiceNotePlayer: React.FC<{ voice: VoiceNoteAttachment }> = ({ voice }) =>
   };
 
   return (
-    <div className="mt-2.5 p-3 rounded-2xl bg-[#FDFBF7] border border-[#EBE5DA] cafe-shadow flex items-center gap-3 w-[min(21rem,74vw)]">
+    <div className="mt-2.5 p-3 rounded-2xl bg-[#FDFBF7] border border-[#EBE5DA] cafe-shadow flex items-center gap-3 w-full max-w-[min(21rem,74vw)] min-w-0">
       <audio
         ref={audioRef}
         src={voice.audioUrl}
@@ -1713,7 +1713,7 @@ export const GoogleChatMain: React.FC<GoogleChatMainProps> = ({
       return (
         <div
           key={messageId + 'poll'}
-          className="mt-2.5 p-4 rounded-2xl bg-[#FDFBF7] border border-[#EBE5DA] cafe-shadow w-[calc(85vw-94px)] max-w-[24rem] space-y-3"
+          className="mt-2.5 p-4 rounded-2xl bg-[#FDFBF7] border border-[#EBE5DA] cafe-shadow w-[min(24rem,calc(var(--nx-pane-w,100vw)_-_7rem))] min-w-0 space-y-3"
         >
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-2">
@@ -1874,7 +1874,7 @@ export const GoogleChatMain: React.FC<GoogleChatMainProps> = ({
       return (
         <div
           key={messageId + yt.videoId}
-          className="mt-2.5 max-w-md w-full rounded-2xl overflow-hidden border border-[#EBE5DA] cafe-shadow bg-[#2C2520]"
+          className="mt-2.5 w-[min(28rem,calc(var(--nx-pane-w,100vw)_-_7rem))] rounded-2xl overflow-hidden border border-[#EBE5DA] cafe-shadow bg-[#2C2520]"
         >
           <div className="px-3.5 py-2 bg-[#2C2520] text-white flex items-center justify-between text-xs">
             <div className="flex items-center gap-2 font-bold">
@@ -1998,8 +1998,8 @@ export const GoogleChatMain: React.FC<GoogleChatMainProps> = ({
       )}
       
       {/* HEADER in Cafe Beige */}
-      <header className="h-15 sm:h-16 px-3 sm:px-5 border-b border-[#EBE5DA] bg-[#FDFBF7] flex items-center justify-between z-10 cafe-shadow min-w-0">
-        <div className="flex items-center gap-2 sm:gap-3 min-w-0">
+      <header className="h-15 sm:h-16 px-3 sm:px-5 border-b border-[#EBE5DA] bg-[#FDFBF7] flex items-center justify-between gap-2 z-10 cafe-shadow min-w-0">
+        <div className="flex items-center gap-2 sm:gap-3 min-w-0 flex-1">
           {/* 사이드바 여닫기 통합 토글: 화면당 딱 1개 (데스크톱=접기/펼치기, 모바일=서랍 열기/닫기) */}
           <div className="flex items-center rounded-xl border border-[#EBE5DA] bg-white p-0.5 shrink-0 shadow-2xs" data-testid="drawer-toggle">
             <button
@@ -2017,7 +2017,7 @@ export const GoogleChatMain: React.FC<GoogleChatMainProps> = ({
           </div>
 
           <div className="flex items-center gap-2 sm:gap-2.5 min-w-0">
-            <div className="w-8 h-8 sm:w-9 sm:h-9 rounded-xl bg-[#E6DCD0] border border-[#DCD3C5] flex items-center justify-center text-[#3E2723] font-bold shrink-0">
+            <div className="nx-hide-xs w-8 h-8 sm:w-9 sm:h-9 rounded-xl bg-[#E6DCD0] border border-[#DCD3C5] flex items-center justify-center text-[#3E2723] font-bold shrink-0">
               {space.isSelfNotes ? <FileText className="w-4 h-4" /> : space.type === 'dm' ? <MessageSquare className="w-4 h-4" /> : <Hash className="w-4 h-4" />}
             </div>
             <div className="min-w-0">
@@ -2033,11 +2033,11 @@ export const GoogleChatMain: React.FC<GoogleChatMainProps> = ({
                 >
                   <Star className="w-3 h-3 sm:w-3.5 sm:h-3.5 fill-current" />
                 </button>
-                <span className="hidden lg:inline-flex items-center gap-1 text-[10px] font-semibold px-2 py-0.5 rounded-full bg-[#F4EFE6] text-[#7A6A5C] border border-[#EBE5DA] shrink-0">
+                <span className="nx-hide-md hidden lg:inline-flex items-center gap-1 text-[10px] font-semibold px-2 py-0.5 rounded-full bg-[#F4EFE6] text-[#7A6A5C] border border-[#EBE5DA] shrink-0">
                   {deviceType === 'mobile' ? '모바일' : deviceType === 'tablet' ? '태블릿' : 'PC'}
                 </span>
               </div>
-              <p className="text-[10px] sm:text-[11px] text-[#7A6A5C] truncate max-w-[140px] sm:max-w-xs md:max-w-md">
+              <p className="nx-hide-sm text-[10px] sm:text-[11px] text-[#7A6A5C] truncate max-w-[140px] sm:max-w-xs md:max-w-md">
                 {space.topic || '함께 나누는 공간'}
               </p>
             </div>
@@ -2049,7 +2049,7 @@ export const GoogleChatMain: React.FC<GoogleChatMainProps> = ({
           {/* 오른쪽 보조 패널 토글 (할 일·스레드·도구) — 사이드바 토글과 분리해 하나씩만 둡니다. */}
           <button
             onClick={onToggleRightPanel}
-            className="p-1.5 rounded-xl border border-[#EBE5DA] bg-white hover:bg-[#FAF7F2] text-[#7A6A5C] hover:text-[#2C2520] transition-colors cursor-pointer shrink-0"
+            className="nx-hide-md p-1.5 rounded-xl border border-[#EBE5DA] bg-white hover:bg-[#FAF7F2] text-[#7A6A5C] hover:text-[#2C2520] transition-colors cursor-pointer shrink-0"
             title="오른쪽 패널 열기/닫기 (할 일·스레드·도구)"
             aria-label="오른쪽 패널 토글"
             data-testid="right-panel-toggle"
@@ -2058,7 +2058,9 @@ export const GoogleChatMain: React.FC<GoogleChatMainProps> = ({
           </button>
           {/* 초대 알림 센터 (벨 + 배지) — 알림 수신 설정은 설정 모달 안에 있습니다. */}
           {onAcceptInvite && onDeclineInvite && (
-            <InviteBell invites={invites} onAccept={onAcceptInvite} onDecline={onDeclineInvite} />
+            <div className="nx-hide-sm flex items-center">
+              <InviteBell invites={invites} onAccept={onAcceptInvite} onDecline={onDeclineInvite} />
+            </div>
           )}
 
           {/* Gemini AI Assistant Toggle */}
@@ -2134,13 +2136,13 @@ export const GoogleChatMain: React.FC<GoogleChatMainProps> = ({
           {/* Right Auxiliary Panel Toggle is merged into the unified drawer control above */}
 
           {/* User pill & Direct Logout */}
-          <div className="flex items-center gap-1 sm:gap-1.5 pl-1.5 border-l border-[#EBE5DA]">
+          <div className="nx-hide-md flex items-center gap-1 sm:gap-1.5 pl-1.5 border-l border-[#EBE5DA]">
             <img
               src={avatarSrc(currentUser.avatar)} onError={handleAvatarError}
               alt={currentUser.name}
               className="w-7 h-7 rounded-lg object-cover border border-[#EBE5DA] hidden sm:block shrink-0"
             />
-            <span className="text-xs font-bold text-[#2C2520] truncate max-w-[70px] hidden lg:inline">{currentUser.name}</span>
+            <span className="text-xs font-bold text-[#2C2520] truncate max-w-[70px] hidden xl:inline">{currentUser.name}</span>
             {/* 설정·로그아웃은 왼쪽 사이드바 하단 한 곳으로 통합했습니다. */}
           </div>
         </div>
@@ -2534,7 +2536,7 @@ export const GoogleChatMain: React.FC<GoogleChatMainProps> = ({
                         const directYtId = getYouTubeVideoId(msg.content);
                         if (!directYtId) return null;
                         return (
-                          <div className="mt-2.5 max-w-md w-full rounded-2xl overflow-hidden border border-[#EBE5DA] cafe-shadow bg-[#2C2520]">
+                          <div className="mt-2.5 w-[min(28rem,calc(var(--nx-pane-w,100vw)_-_7rem))] rounded-2xl overflow-hidden border border-[#EBE5DA] cafe-shadow bg-[#2C2520]">
                             <div className="px-3.5 py-2 bg-[#2C2520] text-white flex items-center justify-between text-xs">
                               <div className="flex items-center gap-2 font-bold">
                                 <span className="w-2.5 h-2.5 rounded-full bg-[#EA4335] animate-pulse" />
@@ -2738,8 +2740,8 @@ export const GoogleChatMain: React.FC<GoogleChatMainProps> = ({
                   ) : null}
                 </div>
 
-                {/* Message Hover Actions Toolbar (Desktop) */}
-                <div style={isRedacted ? { display: 'none' } : undefined} className="nx-msg-actions opacity-0 group-hover:opacity-100 sm:flex hidden items-center gap-0.5 bg-white border border-[#EBE5DA] p-1 rounded-xl cafe-shadow flex-shrink-0 relative">
+                {/* Message Hover Actions Toolbar — 패널이 충분히 넓을 때만 자리를 차지합니다. */}
+                <div style={isRedacted ? { display: 'none' } : undefined} className="nx-msg-actions nx-show-wide opacity-0 group-hover:opacity-100 items-center gap-0.5 bg-white border border-[#EBE5DA] p-1 rounded-xl cafe-shadow flex-shrink-0 relative">
                   {/* Quick Emojis */}
                   {REACTION_EMOJI_PALETTE.slice(0, 3).map((emoji) => (
                     <button

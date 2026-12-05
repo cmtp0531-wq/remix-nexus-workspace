@@ -17,7 +17,7 @@ import {
 } from 'lucide-react';
 import { Message, User } from '../types';
 import { callGeminiServerChat, GeminiFileAttachment } from '../services/geminiService';
-import { DEFAULT_GEMINI_MODELS, DEFAULT_GEMINI_MODEL, normalizeModelId } from '../services/geminiModels';
+import { DEFAULT_GEMINI_MODELS, DEFAULT_GEMINI_MODEL, CUSTOM_MODEL_VALUE, isCustomModelId, resolveModelId } from '../services/geminiModels';
 import { getGeminiModel, saveGeminiModel } from '../services/appConfig';
 
 interface GeminiAIPanelProps {
@@ -26,6 +26,8 @@ interface GeminiAIPanelProps {
   messages: Message[];
   spaceName: string;
   currentUser: User;
+  /** docked = 본문 옆에 붙임 · drawer = 본문 폭을 잡아먹지 않는 서랍 */
+  variant?: 'docked' | 'drawer';
 }
 
 interface AIChatMessage {
@@ -43,6 +45,7 @@ export const GeminiAIPanel: React.FC<GeminiAIPanelProps> = ({
   messages,
   spaceName,
   currentUser,
+  variant = 'drawer',
 }) => {
   const [inputText, setInputText] = useState('');
   const [isLoading, setIsLoading] = useState(false);
@@ -50,10 +53,17 @@ export const GeminiAIPanel: React.FC<GeminiAIPanelProps> = ({
   const [pendingAttachments, setPendingAttachments] = useState<GeminiFileAttachment[]>([]);
   const [copiedId, setCopiedId] = useState<string | null>(null);
   // 이 계정에서 사용할 Gemini 모델 (설정 → AI 탭과 같은 값)
-  const [model, setModel] = useState<string>(() => normalizeModelId(getGeminiModel()) || DEFAULT_GEMINI_MODEL);
+  const [model, setModel] = useState<string>(() => resolveModelId(getGeminiModel()) || DEFAULT_GEMINI_MODEL);
+  // 목록에 없는 새 모델을 직접 입력하는 모드
+  const [customModelMode, setCustomModelMode] = useState(false);
+  const [customModelDraft, setCustomModelDraft] = useState('');
 
   useEffect(() => {
-    const sync = () => setModel(normalizeModelId(getGeminiModel()) || DEFAULT_GEMINI_MODEL);
+    const sync = () => {
+      const saved = resolveModelId(getGeminiModel()) || DEFAULT_GEMINI_MODEL;
+      setModel(saved);
+      setCustomModelMode(isCustomModelId(saved));
+    };
     window.addEventListener('workchat-settings-changed', sync);
     return () => window.removeEventListener('workchat-settings-changed', sync);
   }, []);
@@ -190,43 +200,70 @@ export const GeminiAIPanel: React.FC<GeminiAIPanelProps> = ({
   };
 
   return (
-    <aside className="fixed inset-y-0 right-0 z-40 w-full sm:static sm:w-80 md:w-96 h-full flex flex-col bg-[#FDFBF7] border-l border-[#EBE5DA] cafe-shadow-lg select-none animate-in slide-in-from-right duration-200">
+    <aside
+      data-testid="gemini-panel"
+      className={
+        variant === 'docked'
+          ? 'w-[22rem] shrink-0 h-full flex flex-col bg-[#FDFBF7] border-l border-[#EBE5DA] cafe-shadow-lg select-none min-w-0 overflow-hidden'
+          : 'nx-drawer-panel w-full sm:w-[min(23rem,100vw)] h-full flex flex-col bg-[#FDFBF7] border-l border-[#EBE5DA] cafe-shadow-lg select-none min-w-0 overflow-hidden'
+      }
+    >
       {/* Top Header */}
-      <div className="p-3.5 border-b border-[#EBE5DA] bg-[#F4EFE6] flex items-center justify-between">
-        <div className="flex items-center gap-2">
-          <div className="w-8 h-8 rounded-xl bg-gradient-to-tr from-[#3E2723] to-[#C18C5D] text-white flex items-center justify-center shadow-xs">
+      <div className="p-3 border-b border-[#EBE5DA] bg-[#F4EFE6] flex items-start justify-between gap-2">
+        <div className="flex items-start gap-2 min-w-0 flex-1">
+          <div className="w-8 h-8 rounded-xl bg-gradient-to-tr from-[#3E2723] to-[#C18C5D] text-white flex items-center justify-center shadow-xs shrink-0">
             <Sparkles className="w-4 h-4" />
           </div>
-          <div>
-            <div className="text-xs font-bold text-[#2C2520] flex items-center gap-1.5">
-              <span>Google Gemini AI</span>
+          <div className="min-w-0 flex-1">
+            <div className="text-xs font-bold text-[#2C2520] flex items-center gap-1.5 flex-wrap min-w-0">
+              <span className="truncate">Google Gemini AI</span>
               <select
-                value={model}
+                value={customModelMode ? CUSTOM_MODEL_VALUE : model}
                 onChange={(event) => {
-                  setModel(event.target.value);
-                  saveGeminiModel(event.target.value);
+                  const value = event.target.value;
+                  if (value === CUSTOM_MODEL_VALUE) {
+                    setCustomModelMode(true);
+                    setCustomModelDraft('');
+                    return;
+                  }
+                  setCustomModelMode(false);
+                  const next = resolveModelId(value);
+                  setModel(next);
+                  saveGeminiModel(next);
                 }}
                 title="사용할 Gemini 모델 선택"
                 data-testid="gemini-model-select-panel"
-                className="text-[10px] px-1.5 py-0.5 rounded-md bg-[#E6DCD0] text-[#3E2723] font-mono font-semibold outline-none cursor-pointer max-w-[150px]"
+                className="text-[10px] px-1.5 py-0.5 rounded-md bg-[#E6DCD0] text-[#3E2723] font-mono font-semibold outline-none cursor-pointer max-w-[9.5rem] min-w-0 shrink"
               >
-                {(DEFAULT_GEMINI_MODELS.some((option) => option.id === model)
-                  ? DEFAULT_GEMINI_MODELS
-                  : [{ id: model, label: model, desc: '', source: 'key' as const }, ...DEFAULT_GEMINI_MODELS]
-                ).map((option) => (
-                  <option key={option.id} value={option.id}>
-                    {option.id}
-                  </option>
-                ))}
+                {(() => {
+                  const choices = customModelMode && !DEFAULT_GEMINI_MODELS.some((option) => option.id === model)
+                    ? [{ id: model, label: model, desc: '', source: 'default' as const, group: '직접 입력' }, ...DEFAULT_GEMINI_MODELS]
+                    : DEFAULT_GEMINI_MODELS;
+                  const groups = choices.reduce<Record<string, typeof DEFAULT_GEMINI_MODELS>>((acc, option) => {
+                    const group = option.group || '기타';
+                    (acc[group] = acc[group] || []).push(option);
+                    return acc;
+                  }, {});
+                  return Object.entries(groups).map(([group, options]) => (
+                    <optgroup key={group} label={group}>
+                      {options.map((option) => (
+                        <option key={option.id} value={option.id}>
+                          {option.id}
+                        </option>
+                      ))}
+                    </optgroup>
+                  ));
+                })()}
+                <option value={CUSTOM_MODEL_VALUE}>＋ 직접 입력…</option>
               </select>
             </div>
-            <div className="text-[10px] text-[#7A6A5C]">
+            <div className="text-[10px] text-[#7A6A5C] truncate">
               #{spaceName} 실시간 협업 AI
             </div>
           </div>
         </div>
 
-        <div className="flex items-center gap-1">
+        <div className="flex items-center gap-1 shrink-0">
           <button
             type="button"
             onClick={() => {
@@ -252,6 +289,41 @@ export const GeminiAIPanel: React.FC<GeminiAIPanelProps> = ({
           </button>
         </div>
       </div>
+
+      {/* 직접 입력 모델 ID (목록에 없는 새 모델) */}
+      {customModelMode && (
+        <div className="px-3 py-2 bg-[#FAF7F2] border-b border-[#EBE5DA] flex items-center gap-1.5">
+          <input
+            type="text"
+            value={customModelDraft}
+            onChange={(event) => setCustomModelDraft(event.target.value)}
+            onKeyDown={(event) => {
+              if (event.key !== 'Enter') return;
+              const next = resolveModelId(customModelDraft);
+              if (!next) return;
+              setModel(next);
+              saveGeminiModel(next);
+              setCustomModelDraft('');
+            }}
+            placeholder="모델 ID 직접 입력 (예: gemini-4-carbon)"
+            data-testid="gemini-custom-model-input-panel"
+            className="flex-1 min-w-0 px-2 py-1 rounded-lg bg-white border border-[#EBE5DA] text-[11px] font-mono text-[#2C2520] outline-none focus:border-[#C18C5D]"
+          />
+          <button
+            type="button"
+            onClick={() => {
+              const next = resolveModelId(customModelDraft);
+              if (!next) return;
+              setModel(next);
+              saveGeminiModel(next);
+              setCustomModelDraft('');
+            }}
+            className="px-2.5 py-1 rounded-lg bg-[#3E2723] text-white text-[11px] font-bold shrink-0"
+          >
+            적용
+          </button>
+        </div>
+      )}
 
       {/* Context & File Controls */}
       <div className="px-3 py-2 bg-[#FDFBF7] border-b border-[#EBE5DA] flex items-center justify-between gap-1.5 overflow-x-auto">

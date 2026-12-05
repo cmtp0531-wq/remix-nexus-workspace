@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { 
   storage, 
   syncChannel,
@@ -229,6 +229,59 @@ function WorkspaceApp() {
   const [isSearchModalOpen, setIsSearchModalOpen] = useState(false);
   const [isWorkspaceHubOpen, setIsWorkspaceHubOpen] = useState(false);
   const [isGeminiPanelOpen, setIsGeminiPanelOpen] = useState(false);
+
+  // ── 분할 화면 / 좁은 패널 대응 ─────────────────────────────────────────
+  // 화면 폭을 재서 오른쪽 패널(스레드·할 일·Gemini)을 본문 옆에 붙일지,
+  // 본문 폭을 잡아먹지 않는 서랍(오버레이)으로 띄울지 정합니다.
+  const [viewportWidth, setViewportWidth] = useState(() =>
+    typeof window === 'undefined' ? 1440 : window.innerWidth
+  );
+  const chatPaneRef = useRef<HTMLDivElement | null>(null);
+  const workPaneRef = useRef<HTMLDivElement | null>(null);
+  useEffect(() => {
+    const onResize = () => setViewportWidth(window.innerWidth);
+    window.addEventListener('resize', onResize);
+    window.addEventListener('orientationchange', onResize);
+    return () => {
+      window.removeEventListener('resize', onResize);
+      window.removeEventListener('orientationchange', onResize);
+    };
+  }, []);
+
+  // 사이드바 도킹 폭과 오른쪽 패널 도킹 여유
+  const sidebarDocked = viewportWidth >= 768 && !isSidebarCollapsed;
+  const rightPanelWidth = 352;
+  const usableWidth = viewportWidth - (sidebarDocked ? 288 : 0);
+  const splitMinPane = 360;
+  const rightPanelDocked =
+    viewportWidth >= 1024 &&
+    usableWidth - rightPanelWidth >= (focusMode === 'split' ? splitMinPane * 2 : 640);
+
+  // 패널 폭에 따라 밀도를 매깁니다 (index.css 의 data-density 규칙과 연결).
+  useEffect(() => {
+    const targets: { el: HTMLElement | null; cuts: [number, string][] }[] = [
+      { el: chatPaneRef.current, cuts: [[340, 'xs'], [440, 'sm'], [560, 'md'], [860, 'lg']] },
+      { el: workPaneRef.current, cuts: [[400, 'xs'], [580, 'sm'], [780, 'md']] },
+    ];
+    const observers: ResizeObserver[] = [];
+    targets.forEach(({ el, cuts }) => {
+      if (!el) return;
+      const apply = (width: number) => {
+        const label = cuts.find(([limit]) => width < limit)?.[1] || 'lg';
+        if (el.dataset.density !== label) el.dataset.density = label;
+        el.style.setProperty('--nx-pane-w', `${Math.round(width)}px`);
+      };
+      apply(el.getBoundingClientRect().width);
+      if (typeof ResizeObserver === 'undefined') return;
+      const observer = new ResizeObserver((entries) => {
+        const width = entries[0]?.contentRect.width;
+        if (typeof width === 'number') apply(width);
+      });
+      observer.observe(el);
+      observers.push(observer);
+    });
+    return () => observers.forEach((observer) => observer.disconnect());
+  }, [focusMode, isGeminiPanelOpen, isSidebarCollapsed, activeDocEditor, activeTab]);
   const [isMobileSidebarOpen, setIsMobileSidebarOpen] = useState(false);
   // 닫힐 때도 미끄러져 들어가도록, 닫힘 애니메이션이 끝날 때까지는 DOM 에 남겨둡니다.
   const [isMobileSidebarMounted, setIsMobileSidebarMounted] = useState(false);
@@ -2084,11 +2137,12 @@ function WorkspaceApp() {
     setIsMobileSidebarOpen(false);
     setActiveThreadMessage(null);
     setIsTasksPanelOpen(false);
-    setIsGeminiPanelOpen(false);
+    setActiveTab('chat');
     setIsDriveSplitOpen(false);
     setIsYouTubeSplitOpen(false);
     setIsSidebarCollapsed(true);
-    setFocusMode('work');
+    // 분할 화면에서 문서를 바꿀 때는 분할을 그대로 유지합니다 (오른쪽 패널 안에서만 교체).
+    setFocusMode((previous) => (previous === 'split' ? 'split' : 'work'));
   };
 
   // Open In-App Gmail and switch to work focus
@@ -2098,26 +2152,30 @@ function WorkspaceApp() {
     setActiveDocEditor(null);
     setActiveThreadMessage(null);
     setIsTasksPanelOpen(false);
-    setIsGeminiPanelOpen(false);
     setIsDriveSplitOpen(false);
     setIsYouTubeSplitOpen(false);
     setIsSidebarCollapsed(true);
-    setFocusMode('work');
+    setFocusMode((previous) => (previous === 'split' ? 'split' : 'work'));
   };
 
-  // Toggle Gemini AI and automatically collapse left sidebar
+  // Toggle Gemini AI panel
+  // - 열 때 왼쪽 사이드바는 접어 본문 폭을 비웁니다.
+  // - 분할 화면에서 열어도 작업 중인 문서는 닫지 않습니다 (오른쪽 패널만 겹치지 않게 정리).
   const handleToggleGeminiPanel = (prefilledQuery?: string) => {
     if (isGeminiPanelOpen) {
       setIsGeminiPanelOpen(false);
-    } else {
-      setIsGeminiPanelOpen(true);
+      return;
+    }
+    setIsGeminiPanelOpen(true);
+    setActiveThreadMessage(null);
+    setIsTasksPanelOpen(false);
+    const splitActive = focusMode === 'split' && Boolean(activeDocEditor || activeTab !== 'chat');
+    if (!splitActive) {
       setActiveDocEditor(null);
-      setActiveThreadMessage(null);
-      setIsTasksPanelOpen(false);
       setIsDriveSplitOpen(false);
       setIsYouTubeSplitOpen(false);
-      setIsSidebarCollapsed(true);
     }
+    setIsSidebarCollapsed(true);
   };
 
   // Open Google Drive split view and switch to work focus
@@ -2127,10 +2185,9 @@ function WorkspaceApp() {
     setActiveDocEditor(null);
     setActiveThreadMessage(null);
     setIsTasksPanelOpen(false);
-    setIsGeminiPanelOpen(false);
     setIsYouTubeSplitOpen(false);
     setIsSidebarCollapsed(true);
-    setFocusMode('work');
+    setFocusMode((previous) => (previous === 'split' ? 'split' : 'work'));
   };
 
   // Open YouTube in-page media center split view
@@ -2143,19 +2200,19 @@ function WorkspaceApp() {
     setIsGeminiPanelOpen(false);
     setIsDriveSplitOpen(false);
     setIsSidebarCollapsed(true);
-    setFocusMode('work');
+    setFocusMode((previous) => (previous === 'split' ? 'split' : 'work'));
   };
 
+  // 오른쪽 보조 패널 토글: 할 일 대시보드를 오른쪽 패널로 엽니다.
   const handleToggleRightPanel = () => {
-    if (activeThreadMessage || activeDocEditor || isTasksPanelOpen || isDriveSplitOpen || isYouTubeSplitOpen || isGeminiPanelOpen) {
+    if (activeThreadMessage || isTasksPanelOpen || isGeminiPanelOpen) {
       setActiveThreadMessage(null);
-      setActiveDocEditor(null);
       setIsTasksPanelOpen(false);
-      setIsDriveSplitOpen(false);
-      setIsYouTubeSplitOpen(false);
       setIsGeminiPanelOpen(false);
     } else {
       setIsTasksPanelOpen(true);
+      setActiveThreadMessage(null);
+      setIsGeminiPanelOpen(false);
       setIsSidebarCollapsed(true);
     }
   };
@@ -2612,7 +2669,11 @@ function WorkspaceApp() {
       {/* 2. Main Viewport - Apple-style Focus Modes */}
       {/* 2.1 Full Chat Mode */}
       {focusMode === 'chat' && (
-        <main className="nx-view-enter flex-1 flex flex-col h-full overflow-hidden min-w-0">
+        <main
+          ref={chatPaneRef}
+          data-testid="chat-pane"
+          className="nx-pane nx-view-enter flex-1 flex flex-col h-full overflow-hidden min-w-0"
+        >
           {/* Top minimal status bar if work item is active */}
           {hasActiveWork && (
             <div className="h-9 px-4 bg-[#FAF7F0] border-b border-[#EBE5DA] flex items-center justify-between text-xs shrink-0 select-none">
@@ -2666,9 +2727,13 @@ function WorkspaceApp() {
 
       {/* 2.2 Split Dual Mode (50:50) */}
       {focusMode === 'split' && (
-        <main className="nx-view-enter flex-1 flex flex-col md:flex-row h-full overflow-hidden min-w-0">
-          {/* Left: Chat Pane (50%) */}
-          <div className="w-full md:w-1/2 h-full flex flex-col border-r border-[#EBE5DA] overflow-hidden min-w-0 relative">
+        <main className="nx-view-enter flex-1 flex flex-col md:flex-row h-full overflow-hidden min-w-0 bg-[#FDFBF7]">
+          {/* Left: Chat Pane (50%) — 모바일에서는 위/아래 50:50 으로 쌓입니다 */}
+          <div
+            ref={chatPaneRef}
+            data-testid="split-chat-pane"
+            className="nx-pane basis-1/2 md:basis-1/2 grow-0 shrink h-1/2 md:h-full w-full md:w-1/2 flex flex-col border-b md:border-b-0 md:border-r border-[#EBE5DA] overflow-hidden min-w-0 min-h-0 relative"
+          >
             {/* Apple macOS style Pane Header */}
             <div className="h-9 px-3.5 bg-[#FAF7F0] border-b border-[#EBE5DA] flex items-center justify-between text-xs shrink-0 select-none">
               <div className="flex items-center gap-2 font-bold text-[#3E2723]">
@@ -2690,7 +2755,11 @@ function WorkspaceApp() {
           </div>
 
           {/* Right: Work Pane (50%) */}
-          <div className="w-full md:w-1/2 h-full flex flex-col overflow-hidden min-w-0 relative bg-[#FDFBF7]">
+          <div
+            ref={workPaneRef}
+            data-testid="split-work-pane"
+            className="nx-pane basis-1/2 md:basis-1/2 grow-0 shrink h-1/2 md:h-full w-full md:w-1/2 flex flex-col overflow-hidden min-w-0 min-h-0 relative bg-[#FDFBF7]"
+          >
             {/* Apple macOS style Pane Header */}
             <div className="h-9 px-3.5 bg-[#FAF7F0] border-b border-[#EBE5DA] flex items-center justify-between text-xs shrink-0 select-none">
               <div className="flex items-center gap-2 font-bold text-[#3E2723] truncate">
@@ -2698,7 +2767,7 @@ function WorkspaceApp() {
                 <span className="truncate">{activeWorkName}</span>
               </div>
               <div className="flex items-center gap-2 shrink-0">
-                {renderSegmentedLayoutControl()}
+                <div className="nx-hide-xs flex items-center">{renderSegmentedLayoutControl()}</div>
                 <button
                   onClick={() => setFocusMode('work')}
                   className="flex items-center gap-1 text-[11px] font-semibold text-[#7A6A5C] hover:text-[#2C2520] px-2 py-0.5 rounded-lg hover:bg-[#EAE4D9] transition-colors cursor-pointer"
@@ -2710,8 +2779,8 @@ function WorkspaceApp() {
             </div>
 
             {/* Quick switcher inside work header */}
-            <div className="h-9 px-3 bg-[#F4EFE6]/50 border-b border-[#EBE5DA] flex items-center justify-between shrink-0 select-none text-xs">
-              <div className="flex items-center gap-1.5 truncate">
+            <div className="h-9 px-3 bg-[#F4EFE6]/50 border-b border-[#EBE5DA] flex items-center justify-between gap-2 shrink-0 select-none text-xs">
+              <div className="flex items-center gap-1.5 min-w-0 overflow-x-auto nx-toolbar-scroll">
                 <button
                   onClick={() => {
                     if (!activeDocEditor || activeDocEditor.fileType !== 'doc') {
@@ -2777,7 +2846,7 @@ function WorkspaceApp() {
                   setActiveTab('chat');
                   setFocusMode('chat');
                 }}
-                className="text-[11px] text-[#A89A8E] hover:text-[#E53E3E] font-medium px-2 py-0.5 rounded-md hover:bg-red-50 transition-colors cursor-pointer"
+                className="shrink-0 text-[11px] text-[#A89A8E] hover:text-[#E53E3E] font-medium px-2 py-0.5 rounded-md hover:bg-red-50 transition-colors cursor-pointer"
               >
                 닫기
               </button>
@@ -2794,10 +2863,14 @@ function WorkspaceApp() {
       {focusMode === 'work' && (
         <main className="nx-view-enter flex-1 flex h-full overflow-hidden min-w-0">
           {/* Main Full-Width Work Area */}
-          <div className="flex-1 flex flex-col h-full overflow-hidden min-w-0 bg-[#FDFBF7]">
-            {/* Top Work Controls (모바일에서는 각 화면의 자체 헤더를 사용) */}
-            <header className="hidden sm:flex h-12 px-4 bg-[#F4EFE6]/70 border-b border-[#EBE5DA] items-center justify-between shrink-0 select-none">
-              <div className="flex items-center gap-1.5 overflow-x-auto py-1">
+          <div
+            ref={workPaneRef}
+            data-testid="work-pane"
+            className="nx-pane flex-1 flex flex-col h-full overflow-hidden min-w-0 bg-[#FDFBF7]"
+          >
+            {/* Top Work Controls (모바일에서는 레이아웃 전환과 닫기만 남깁니다) */}
+            <header className="flex h-11 sm:h-12 px-2 sm:px-4 bg-[#F4EFE6]/70 border-b border-[#EBE5DA] items-center justify-between gap-2 shrink-0 select-none">
+              <div className="hidden sm:flex items-center gap-1.5 overflow-x-auto py-1 min-w-0">
                 <button
                   onClick={() => {
                     if (!activeDocEditor || activeDocEditor.fileType !== 'doc') {
@@ -2872,7 +2945,7 @@ function WorkspaceApp() {
               </div>
 
               {/* Layout Mode Segmented Control & Close Workspace */}
-              <div className="flex items-center gap-2">
+              <div className="flex items-center gap-2 ml-auto shrink-0">
                 {renderSegmentedLayoutControl()}
                 <button
                   onClick={() => {
@@ -2964,15 +3037,39 @@ function WorkspaceApp() {
         <ThreadPanel
           message={activeThreadMessage}
           currentUser={currentUser}
+          variant={rightPanelDocked ? 'docked' : 'drawer'}
           onClose={() => setActiveThreadMessage(null)}
           onSendReply={handleSendThreadReply}
         />
+      )}
+
+      {/* 3.0 Right Tasks Side Panel (할 일 대시보드) */}
+      {isTasksPanelOpen && (
+        <aside
+          data-testid="tasks-panel"
+          className={
+            rightPanelDocked
+              ? 'w-[22rem] shrink-0 h-full border-l border-[#EBE5DA] flex flex-col overflow-hidden'
+              : 'nx-drawer-panel w-[min(22rem,100vw)] flex flex-col overflow-hidden border-l border-[#EBE5DA]'
+          }
+        >
+          <TasksPanel
+            tasks={tasks}
+            teamMembers={allUsers}
+            spaceId={activeSpaceId}
+            onAddTask={handleAddTask}
+            onToggleTask={handleToggleTask}
+            onDeleteTask={handleDeleteTask}
+            onClose={() => setIsTasksPanelOpen(false)}
+          />
+        </aside>
       )}
 
       {/* 3.1 Dedicated Gemini AI Side Panel */}
       {isGeminiPanelOpen && (
         <GeminiAIPanel
           isOpen={isGeminiPanelOpen}
+          variant={rightPanelDocked ? 'docked' : 'drawer'}
           onClose={() => setIsGeminiPanelOpen(false)}
           messages={activeMessages}
           spaceName={activeSpace.name}
