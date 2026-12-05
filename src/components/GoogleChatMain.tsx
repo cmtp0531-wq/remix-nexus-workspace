@@ -706,6 +706,8 @@ export const GoogleChatMain: React.FC<GoogleChatMainProps> = ({
   const scrollRef = useRef<HTMLDivElement>(null);
   const messagesEndRefLegacy = messagesEndRef; // (기존 ref 유지)
   const atBottomRef = useRef(true);
+  // 가로 스크롤이 있을 때 오른쪽 끝(내 메시지 쪽)을 보고 있었는지 기억합니다.
+  const atRightRef = useRef(true);
   const lastMessageIdRef = useRef<string | null>(null);
   const lastMessageCountRef = useRef(0);
   const selfSendAtRef = useRef(0);
@@ -721,6 +723,8 @@ export const GoogleChatMain: React.FC<GoogleChatMainProps> = ({
   const handleMessagesScroll = () => {
     const gap = distanceFromBottom();
     atBottomRef.current = gap < 48;
+    const el = scrollRef.current;
+    if (el) atRightRef.current = el.scrollLeft + el.clientWidth >= el.scrollWidth - 4;
     // 130px 이상 올라갔을 때만 버튼을 보여줍니다.
     setShowJumpToBottom(gap > 130);
     if (gap < 48) setNewMessageCount(0);
@@ -732,14 +736,39 @@ export const GoogleChatMain: React.FC<GoogleChatMainProps> = ({
     // 좁은 패널에서 가로 스크롤이 있을 때, 내가 보낸 메시지는 오른쪽 끝에 붙어 있으므로
     // 그 경우에만 가로 위치도 오른쪽 끝으로 맞춥니다.
     el.scrollTo({ top: el.scrollHeight, left: alignRight ? el.scrollWidth : el.scrollLeft, behavior });
+    if (alignRight) atRightRef.current = true;
     atBottomRef.current = true;
     setShowJumpToBottom(false);
     setNewMessageCount(0);
   };
 
-  // 채팅방을 옮겼을 때만 맨 아래에서 시작합니다(사용자가 방을 고른 동작).
+  // 분할 화면·도킹 패널로 대화창이 좁아져 가로 스크롤이 새로 생기면,
+  // 내 메시지(오른쪽 정렬)가 잘려 보이지 않도록 오른쪽 끝에서 시작합니다.
   useEffect(() => {
-    scrollToBottom('auto');
+    const el = scrollRef.current;
+    if (!el) return;
+    const stack = el.querySelector('.nx-msg-stack') as HTMLElement | null;
+    let hadOverflow = el.scrollWidth - el.clientWidth > 4;
+    const sync = () => {
+      const overflow = el.scrollWidth - el.clientWidth;
+      // 가로 스크롤이 새로 생기거나, 좁아지기 전에 오른쪽 끝을 보고 있었으면 오른쪽 끝을 유지합니다.
+      if (overflow > 4 && (!hadOverflow || atRightRef.current)) {
+        el.scrollLeft = overflow;
+        atRightRef.current = true;
+      }
+      hadOverflow = overflow > 4;
+    };
+    if (typeof ResizeObserver === 'undefined') return;
+    const observer = new ResizeObserver(sync);
+    observer.observe(el);
+    if (stack) observer.observe(stack);
+    return () => observer.disconnect();
+  }, []);
+
+  // 채팅방을 옮겼을 때만 맨 아래에서 시작합니다(사용자가 방을 고른 동작).
+  // 좁은 패널에서 가로 스크롤이 생기면 내 메시지가 보이도록 오른쪽 끝에서 시작합니다.
+  useEffect(() => {
+    scrollToBottom('auto', true);
     lastMessageIdRef.current = null;
     lastMessageCountRef.current = 0;
     setNewMessageCount(0);
