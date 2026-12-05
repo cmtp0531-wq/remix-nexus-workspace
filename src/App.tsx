@@ -270,6 +270,9 @@ function WorkspaceApp() {
         const label = cuts.find(([limit]) => width < limit)?.[1] || 'lg';
         if (el.dataset.density !== label) el.dataset.density = label;
         el.style.setProperty('--nx-pane-w', `${Math.round(width)}px`);
+        // 좁은 대화 패널에서도 말풍선·카드 크기를 유지하려고, 폭을 재서 표시를 남깁니다.
+        const msgFit = width < 740 ? 'preserve' : 'fit';
+        if (el.dataset.msgFit !== msgFit) el.dataset.msgFit = msgFit;
       };
       apply(el.getBoundingClientRect().width);
       if (typeof ResizeObserver === 'undefined') return;

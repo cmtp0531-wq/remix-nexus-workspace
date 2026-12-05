@@ -892,6 +892,26 @@ header {
   width: 0;
 }
 
+/* 좁아진 대화 패널(분할 화면 · 패널 도킹)에서도 말풍선·투표/음성/YouTube 카드는
+   원래 크기를 유지하고, 메시지 더미만 가로로 넘겨 봅니다.
+   - App 이 패널 폭을 재서 data-msg-fit="preserve" 를 붙입니다 (폭 < 740px).
+   - 휴대폰(768px 미만 화면)에서는 세로 스크롤만 쓰도록 적용하지 않습니다. */
+@media (min-width: 768px) {
+  [data-msg-fit='preserve'] .nx-msg-stack {
+    /* 패널이 660px 보다 넓으면 더미는 패널 폭을 그대로 써서 불필요한 가로 스크롤이 생기지 않습니다. */
+    min-width: max(660px, 100%);
+  }
+  [data-msg-fit='preserve'] .nx-msg-bubble {
+    max-width: 100%;
+  }
+}
+
+/* 메시지 더미: 가로 스크롤이 생길 때만 얇은 스크롤바를 보여 줍니다. */
+.nx-msg-scroll {
+  scrollbar-width: thin;
+  overscroll-behavior-x: contain;
+}
+
 /* 오른쪽 서랍(오버레이) 패널: 화면 위로 떠서 본문 폭을 잡아먹지 않게 */
 .nx-drawer-panel {
   position: fixed;

@@ -267,7 +267,7 @@ const VoiceNotePlayer: React.FC<{ voice: VoiceNoteAttachment }> = ({ voice }) =>
   };
 
   return (
-    <div className="mt-2.5 p-3 rounded-2xl bg-[#FDFBF7] border border-[#EBE5DA] cafe-shadow flex items-center gap-3 w-full max-w-[min(21rem,74vw)] min-w-0">
+    <div className="mt-2.5 p-3 rounded-2xl bg-[#FDFBF7] border border-[#EBE5DA] cafe-shadow flex items-center gap-3 w-full max-w-[21rem] min-w-0">
       <audio
         ref={audioRef}
         src={voice.audioUrl}
@@ -726,10 +726,12 @@ export const GoogleChatMain: React.FC<GoogleChatMainProps> = ({
     if (gap < 48) setNewMessageCount(0);
   };
 
-  const scrollToBottom = (behavior: ScrollBehavior = 'smooth') => {
+  const scrollToBottom = (behavior: ScrollBehavior = 'smooth', alignRight = false) => {
     const el = scrollRef.current;
     if (!el) return;
-    el.scrollTo({ top: el.scrollHeight, behavior });
+    // 좁은 패널에서 가로 스크롤이 있을 때, 내가 보낸 메시지는 오른쪽 끝에 붙어 있으므로
+    // 그 경우에만 가로 위치도 오른쪽 끝으로 맞춥니다.
+    el.scrollTo({ top: el.scrollHeight, left: alignRight ? el.scrollWidth : el.scrollLeft, behavior });
     atBottomRef.current = true;
     setShowJumpToBottom(false);
     setNewMessageCount(0);
@@ -758,7 +760,7 @@ export const GoogleChatMain: React.FC<GoogleChatMainProps> = ({
 
     const justSentByMe = last.senderId === currentUser.id && Date.now() - selfSendAtRef.current < 4000;
     if (justSentByMe) {
-      scrollToBottom('smooth');
+      scrollToBottom('smooth', true);
       return;
     }
     if (atBottomRef.current) {
@@ -1713,7 +1715,7 @@ export const GoogleChatMain: React.FC<GoogleChatMainProps> = ({
       return (
         <div
           key={messageId + 'poll'}
-          className="mt-2.5 p-4 rounded-2xl bg-[#FDFBF7] border border-[#EBE5DA] cafe-shadow w-[min(24rem,calc(var(--nx-pane-w,100vw)_-_7rem))] min-w-0 space-y-3"
+          className="mt-2.5 p-4 rounded-2xl bg-[#FDFBF7] border border-[#EBE5DA] cafe-shadow w-[24rem] max-w-full min-w-0 space-y-3"
         >
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-2">
@@ -1874,7 +1876,7 @@ export const GoogleChatMain: React.FC<GoogleChatMainProps> = ({
       return (
         <div
           key={messageId + yt.videoId}
-          className="mt-2.5 w-[min(28rem,calc(var(--nx-pane-w,100vw)_-_7rem))] rounded-2xl overflow-hidden border border-[#EBE5DA] cafe-shadow bg-[#2C2520]"
+          className="mt-2.5 w-[28rem] max-w-full rounded-2xl overflow-hidden border border-[#EBE5DA] cafe-shadow bg-[#2C2520]"
         >
           <div className="px-3.5 py-2 bg-[#2C2520] text-white flex items-center justify-between text-xs">
             <div className="flex items-center gap-2 font-bold">
@@ -2310,9 +2312,11 @@ export const GoogleChatMain: React.FC<GoogleChatMainProps> = ({
         <div
           ref={scrollRef}
           onScroll={handleMessagesScroll}
-          className="nx-chat-bg flex-1 overflow-y-auto p-4 sm:p-6 space-y-4"
+          className="nx-msg-scroll nx-chat-bg flex-1 overflow-y-auto overflow-x-auto p-4 sm:p-6"
           data-testid="messages-scroll"
         >
+          {/* 메시지 더미: 좁은 패널에서는 원래 폭(min-width)을 유지한 채 이 더미만 가로로 넘겨 봅니다. */}
+          <div className="nx-msg-stack space-y-4">
           {displayedMessages.length === 0 && (
             <div className="h-full min-h-[240px] flex flex-col items-center justify-center text-center gap-3 py-10">
               <span
@@ -2376,7 +2380,7 @@ export const GoogleChatMain: React.FC<GoogleChatMainProps> = ({
                 onClickCapture={handleMessageClickCapture}
                 onContextMenu={deviceType === 'desktop' ? undefined : (e) => e.preventDefault()}
                 data-touch-actions={touchActionTarget?.id === msg.id ? 'open' : undefined}
-                className={`nx-msg-row group flex items-start gap-3 rounded-2xl p-2 -mx-2 transition-[background-color,box-shadow,transform] duration-200 ${
+                className={`nx-msg-row group relative flex items-start gap-3 rounded-2xl p-2 -mx-2 transition-[background-color,box-shadow,transform] duration-200 ${
                   isMine ? 'flex-row-reverse' : ''
                 } ${
                   touchActionTarget?.id === msg.id && touchActionMessage
@@ -2536,7 +2540,7 @@ export const GoogleChatMain: React.FC<GoogleChatMainProps> = ({
                         const directYtId = getYouTubeVideoId(msg.content);
                         if (!directYtId) return null;
                         return (
-                          <div className="mt-2.5 w-[min(28rem,calc(var(--nx-pane-w,100vw)_-_7rem))] rounded-2xl overflow-hidden border border-[#EBE5DA] cafe-shadow bg-[#2C2520]">
+                          <div className="mt-2.5 w-[28rem] max-w-full rounded-2xl overflow-hidden border border-[#EBE5DA] cafe-shadow bg-[#2C2520]">
                             <div className="px-3.5 py-2 bg-[#2C2520] text-white flex items-center justify-between text-xs">
                               <div className="flex items-center gap-2 font-bold">
                                 <span className="w-2.5 h-2.5 rounded-full bg-[#EA4335] animate-pulse" />
@@ -2741,7 +2745,8 @@ export const GoogleChatMain: React.FC<GoogleChatMainProps> = ({
                 </div>
 
                 {/* Message Hover Actions Toolbar — 패널이 충분히 넓을 때만 자리를 차지합니다. */}
-                <div style={isRedacted ? { display: 'none' } : undefined} className="nx-msg-actions nx-show-wide opacity-0 group-hover:opacity-100 items-center gap-0.5 bg-white border border-[#EBE5DA] p-1 rounded-xl cafe-shadow flex-shrink-0 relative">
+                {/* 호버 도구막대 — 흐름에서 빠져 있어 말풍선 폭을 잡아먹지 않습니다. */}
+                <div style={isRedacted ? { display: 'none' } : undefined} className={`nx-msg-actions nx-show-wide opacity-0 group-hover:opacity-100 items-center gap-0.5 bg-white border border-[#EBE5DA] p-1 rounded-xl cafe-shadow absolute top-1 z-20 ${isMine ? 'left-0' : 'right-0'}`}>
                   {/* Quick Emojis */}
                   {REACTION_EMOJI_PALETTE.slice(0, 3).map((emoji) => (
                     <button
@@ -3025,6 +3030,7 @@ export const GoogleChatMain: React.FC<GoogleChatMainProps> = ({
           </div>
 
           <div ref={messagesEndRef} />
+          </div>
         </div>
 
         {/* 맨 밑으로 / 새 메시지 N개 ↓ — 사용자가 위쪽을 볼 때만 나타납니다. */}
